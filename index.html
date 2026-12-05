@@ -11,7 +11,7 @@
     <!-- استدعاء مكتبات Firebase للربط المباشر -->
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js";
-        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore.js";
+        import { getFirestore, collection, addDoc, onSnapshot, query, orderBy, doc, deleteDoc } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore.js";
 
         const firebaseConfig = {
             apiKey: "AIzaSyB2Zxij5uvGBjGR4UJ216cREIWA4P1ex74",
@@ -42,13 +42,19 @@
             });
         };
 
+        // حذف سيارة معروضة للبيع من Firestore بواسطة معرف المستند (docId)
+        window.deleteCarSaleFromFirebase = async (docId) => {
+            if (!docId) throw new Error("معرف المستند غير موجود.");
+            await deleteDoc(doc(db, "cars_for_sale", docId));
+        };
+
         // الاستماع الفوري للطلبات الحية
         window.listenForOrders = (callback) => {
             try {
                 const q = query(collection(db, "orders"), orderBy("timestamp", "desc"));
                 onSnapshot(q, (snapshot) => {
                     const orders = [];
-                    snapshot.forEach((doc) => orders.push(doc.data()));
+                    snapshot.forEach((docSnap) => orders.push({ id: docSnap.id, ...docSnap.data() }));
                     callback(orders);
                 }, (error) => {
                     console.error("Firebase Snapshot Error:", error);
@@ -60,13 +66,13 @@
             }
         };
 
-        // الاستماع الفوري للسيارات المرسلة للبيع (مع الصور)
+        // الاستماع الفوري للسيارات المرسلة للبيع (مع الصور ومعرف المستند للحذف)
         window.listenForCarsForSale = (callback) => {
             try {
                 const q = query(collection(db, "cars_for_sale"), orderBy("timestamp", "desc"));
                 onSnapshot(q, (snapshot) => {
                     const cars = [];
-                    snapshot.forEach((doc) => cars.push(doc.data()));
+                    snapshot.forEach((docSnap) => cars.push({ id: docSnap.id, ...docSnap.data() }));
                     callback(cars);
                 }, (error) => {
                     console.error("Firebase Cars Snapshot Error:", error);
@@ -339,6 +345,54 @@
             border: 1px solid #333;
         }
 
+        .btn-delete-car {
+            background: #dc2626;
+            color: #fff;
+            border: none;
+            padding: 9px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            width: 100%;
+            transition: background 0.2s ease;
+        }
+        .btn-delete-car:hover {
+            background: #b91c1c;
+        }
+
+        .admin-controls-bar {
+            max-width: 600px;
+            width: 90%;
+            margin: 15px auto 0 auto;
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn-admin-pin {
+            background: #161616;
+            color: var(--gold);
+            border: 1px solid #3a3222;
+            padding: 7px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .btn-admin-logout {
+            background: #2b2b2b;
+            color: #eee;
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+
         .footer { 
             padding: 40px 20px; 
             border-top: 1px solid #222; 
@@ -374,6 +428,11 @@
     <div class="auth-bar">
         <span id="piAuthStatus" style="color: #ccc;">حالة حساب Pi: <strong style="color: var(--gold);">غير مسجل بعد</strong></span>
         <button type="button" id="piSignInBtn" class="btn-signin" onclick="signInWithPi()">تسجيل الدخول بحساب Pi</button>
+    </div>
+
+    <!-- زر تفعيل وضع المشرف لإدارة السيارات المرسلة وحذف المكرر -->
+    <div class="admin-controls-bar">
+        <button type="button" id="adminLoginBtn" class="btn-admin-pin" onclick="toggleAdminPin()">🔐 وضع المشرف (إدارة الصور)</button>
     </div>
 
     <div class="form-section" style="border: 2px solid #e0b034; padding: 35px 25px; box-shadow: 0 0 20px rgba(224, 176, 52, 0.15);">
@@ -461,11 +520,14 @@
         </div>
     </div>
 
-    <!-- قسم معاينة السيارات المرسلة للمراجعة مع الصور -->
-    <div class="form-section" style="border-top: 3px solid #e0b034; background: #111;">
-        <h3 style="color: var(--gold); text-align: right; margin-top: 0; font-size: 16px; display: flex; align-items: center; justify-content: space-between;">
+    <!-- قسم معاينة السيارات المرسلة للمراجعة مع الصور (يظهر للمشرف فقط) -->
+    <div id="adminCarsSection" class="form-section" style="display: none; border-top: 3px solid #e0b034; background: #111;">
+        <h3 style="color: var(--gold); text-align: right; margin-top: 0; font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
             <span>🖼️ السيارات المرسلة للمراجعة (مع الصور):</span>
-            <span>العدد: <strong id="submittedCarsCount" class="orders-badge">0</strong></span>
+            <span style="display: flex; align-items: center; gap: 8px;">
+                <span>العدد: <strong id="submittedCarsCount" class="orders-badge">0</strong></span>
+                <button type="button" class="btn-admin-logout" onclick="logoutAdmin()">إغلاق</button>
+            </span>
         </h3>
         <div id="submittedCarsContainer" style="max-height: 450px; overflow-y: auto; text-align: right; padding-left: 5px;">
             <p id="noSubmittedCarsMessage" style="color: #666; text-align: center; font-size: 14px; padding: 20px 0;">جاري تحميل السيارات المرسلة...</p>
@@ -502,7 +564,88 @@
     </div>
 
     <script>
+    const ADMIN_SECRET_PIN = "2026"; // يمكنك تغيير الرمز السري إلى ما يناسبك
     let authenticatedPiUser = null;
+    let latestSubmittedCars = [];
+    let isAdminUnlocked = sessionStorage.getItem("pi_auto_market_admin") === "true";
+
+    function updateAdminSectionVisibility() {
+        const section = document.getElementById("adminCarsSection");
+        const loginBtn = document.getElementById("adminLoginBtn");
+        if (section) {
+            section.style.display = isAdminUnlocked ? "block" : "none";
+        }
+        if (loginBtn) {
+            loginBtn.style.display = isAdminUnlocked ? "none" : "inline-block";
+        }
+        if (isAdminUnlocked) {
+            renderSubmittedCars(latestSubmittedCars);
+        }
+    }
+
+    function toggleAdminPin() {
+        const pin = prompt("أدخل رمز المشرف السري لعرض وإدارة السيارات المرسلة:");
+        if (pin === ADMIN_SECRET_PIN) {
+            isAdminUnlocked = true;
+            sessionStorage.setItem("pi_auto_market_admin", "true");
+            updateAdminSectionVisibility();
+        } else if (pin !== null) {
+            alert("الرمز السري غير صحيح.");
+        }
+    }
+
+    function logoutAdmin() {
+        isAdminUnlocked = false;
+        sessionStorage.removeItem("pi_auto_market_admin");
+        updateAdminSectionVisibility();
+    }
+
+    async function deleteSubmittedCar(docId) {
+        if (!docId) return;
+        const confirmed = confirm("هل أنت متأكد من حذف هذه السيارة المكررة وصورتها نهائياً؟");
+        if (!confirmed) return;
+
+        try {
+            if (!window.deleteCarSaleFromFirebase) {
+                throw new Error("دالة الحذف غير مهيأة بعد، أعد تحميل الصفحة.");
+            }
+            await window.deleteCarSaleFromFirebase(docId);
+            alert("تم حذف السيارة المكررة بنجاح!");
+        } catch (err) {
+            console.error("Delete car error:", err);
+            alert("تعذر حذف السيارة: " + (err.message || "تأكد من قواعد أمان Firestore."));
+        }
+    }
+
+    function renderSubmittedCars(cars) {
+        const carsContainer = document.getElementById('submittedCarsContainer');
+        const carsCountBadge = document.getElementById('submittedCarsCount');
+
+        if (carsCountBadge) carsCountBadge.innerText = cars.length;
+        if (!carsContainer) return;
+
+        if (!isAdminUnlocked) {
+            carsContainer.innerHTML = '';
+            return;
+        }
+
+        if (cars.length === 0) {
+            carsContainer.innerHTML = '<p style="color: #666; text-align: center; font-size: 14px; padding: 20px 0;">لا توجد سيارات مرسلة للمراجعة حالياً.</p>';
+            return;
+        }
+
+        carsContainer.innerHTML = cars.map(c => `
+            <div class="submitted-car-card">
+                ${c.image ? `<img src="${c.image}" alt="${c.carModel || 'صورة السيارة'}" class="submitted-car-img">` : `<p style="color:#888; font-size:12px; margin:0 0 8px 0;">لا توجد صورة مرفقة لهذا الطلب</p>`}
+                <div style="color:#fff; font-weight:bold; font-size:15px; margin-bottom:4px;">${c.carModel || 'سيارة'} — <span style="color:var(--gold);">${c.condition || ''}</span></div>
+                <div style="color:#ccc; font-size:13px; line-height:1.6;">
+                    البائع: <strong>${c.sellerName || 'غير محدد'}</strong> | اللون: <strong>${c.color || 'غير محدد'}</strong>
+                </div>
+                <div style="color:#e0b034; font-size:12px; margin-top:4px;">حساب Pi: ${c.piUser || 'غير مسجل'}</div>
+                <button type="button" class="btn-delete-car" onclick="deleteSubmittedCar('${c.id}')">🗑️ حذف هذه السيارة نهائياً</button>
+            </div>
+        `).join('');
+    }
 
     function onIncompletePaymentFound(payment) {
         console.log("Incomplete payment found:", payment);
@@ -689,6 +832,8 @@
 
     // تهيئة الصفحة والاستماع للبيانات
     window.addEventListener('load', () => {
+        updateAdminSectionVisibility();
+
         if (window.Pi) {
             try {
                 window.Pi.init({ version: "2.0", sandbox: true });
@@ -730,28 +875,8 @@
 
             if (window.listenForCarsForSale) {
                 window.listenForCarsForSale((cars) => {
-                    const carsContainer = document.getElementById('submittedCarsContainer');
-                    const carsCountBadge = document.getElementById('submittedCarsCount');
-
-                    if (carsCountBadge) carsCountBadge.innerText = cars.length;
-
-                    if (!carsContainer) return;
-
-                    if (cars.length === 0) {
-                        carsContainer.innerHTML = '<p style="color: #666; text-align: center; font-size: 14px; padding: 20px 0;">لا توجد سيارات مرسلة للمراجعة حالياً.</p>';
-                        return;
-                    }
-
-                    carsContainer.innerHTML = cars.map(c => `
-                        <div class="submitted-car-card">
-                            ${c.image ? `<img src="${c.image}" alt="${c.carModel || 'صورة السيارة'}" class="submitted-car-img">` : `<p style="color:#888; font-size:12px; margin:0 0 8px 0;">لا توجد صورة مرفقة لهذا الطلب</p>`}
-                            <div style="color:#fff; font-weight:bold; font-size:15px; margin-bottom:4px;">${c.carModel || 'سيارة'} — <span style="color:var(--gold);">${c.condition || ''}</span></div>
-                            <div style="color:#ccc; font-size:13px; line-height:1.6;">
-                                البائع: <strong>${c.sellerName || 'غير محدد'}</strong> | اللون: <strong>${c.color || 'غير محدد'}</strong>
-                            </div>
-                            <div style="color:#e0b034; font-size:12px; margin-top:4px;">حساب Pi: ${c.piUser || 'غير مسجل'}</div>
-                        </div>
-                    `).join('');
+                    latestSubmittedCars = cars;
+                    renderSubmittedCars(cars);
                 });
             }
         }, 1000);
