@@ -326,6 +326,42 @@
             margin-right: 8px;
         }
 
+        .order-confirmation-box {
+            display: none;
+            margin-top: 18px;
+            padding: 16px;
+            border-radius: 12px;
+            background: #142217;
+            border: 1px solid #4caf50;
+            text-align: right;
+        }
+
+        .order-id-pill {
+            display: inline-block;
+            background: #0b140d;
+            color: #7ee787;
+            border: 1px dashed #4caf50;
+            padding: 6px 12px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 15px;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            margin: 8px 0;
+        }
+
+        .btn-copy-order {
+            background: var(--gold);
+            color: #000;
+            border: none;
+            padding: 8px 14px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-right: 8px;
+        }
+
         .submitted-car-card {
             background: #1a1a1a;
             border: 1px solid #2f2f2f;
@@ -542,8 +578,18 @@
             <input type="text" id="carSpecs" placeholder="الموديل والمواصفات (مثال: 2026 فل كامل)" required>
             <input type="text" id="carColor" placeholder="لون السيارة التي تريدها">
             
-            <button type="submit" class="btn-action">إرسال البيانات للوسيط الآمن</button>
+            <button type="submit" id="orderSubmitBtn" class="btn-action">إرسال البيانات للوسيط الآمن</button>
         </form>
+
+        <!-- صندوق عرض رقم الطلب التلقائي للمستخدم بعد الإرسال -->
+        <div id="orderConfirmationBox" class="order-confirmation-box">
+            <div style="color: #7ee787; font-weight: bold; font-size: 15px;">✅ تم تسجيل طلبك بنجاح! احتفظ برقم الطلب للمتابعة:</div>
+            <div style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-top: 6px;">
+                <span id="generatedOrderIdDisplay" class="order-id-pill"></span>
+                <button type="button" id="copyOrderIdBtn" class="btn-copy-order" onclick="copyGeneratedOrderId()">نسخ الرقم</button>
+            </div>
+            <div style="color: #b7d5bc; font-size: 12px; margin-top: 6px;">ستجد هذا الرقم أيضاً في السجل أدناه لتسهيل مراجعته.</div>
+        </div>
     </div>
 
     <div class="form-section" style="border-top: 3px solid var(--gold); background: #111;">
@@ -576,6 +622,31 @@
             .replace(/>/g, "&gt;")
             .replace(/"/g, "&quot;")
             .replace(/'/g, "&#39;");
+    }
+
+    function generateOrderId() {
+        const now = new Date();
+        const yyyy = now.getFullYear();
+        const mm = String(now.getMonth() + 1).padStart(2, "0");
+        const dd = String(now.getDate()).padStart(2, "0");
+        const randomDigits = Math.floor(1000 + Math.random() * 9000);
+        return `PAM-${yyyy}${mm}${dd}-${randomDigits}`;
+    }
+
+    function copyGeneratedOrderId() {
+        const displayEl = document.getElementById("generatedOrderIdDisplay");
+        const copyBtn = document.getElementById("copyOrderIdBtn");
+        if (!displayEl || !displayEl.textContent) return;
+
+        const textToCopy = displayEl.textContent.trim();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(textToCopy).then(() => {
+                if (copyBtn) {
+                    copyBtn.innerText = "تم النسخ ✅";
+                    setTimeout(() => { copyBtn.innerText = "نسخ الرقم"; }, 2000);
+                }
+            }).catch(() => {});
+        }
     }
 
     function updateAdminSectionVisibility() {
@@ -737,7 +808,7 @@
         }
     }
 
-    // إرسال طلب الشراء إلى Firebase
+    // إرسال طلب الشراء إلى Firebase مع توليد رقم طلب تلقائي وعرضه للمستخدم
     document.getElementById('carOrderForm').addEventListener('submit', async function(event) {
         event.preventDefault();
 
@@ -746,8 +817,17 @@
             return;
         }
 
+        const submitBtn = document.getElementById('orderSubmitBtn');
+        const originalText = submitBtn ? submitBtn.innerText : 'إرسال البيانات للوسيط الآمن';
+        if (submitBtn) {
+            submitBtn.disabled = true;
+            submitBtn.innerText = 'جاري حفظ الطلب وتوليد الرقم...';
+        }
+
+        const orderId = generateOrderId();
         const rawUsername = document.getElementById('piUsername').value.trim();
         const orderData = {
+            order_id: orderId,
             username: rawUsername,
             piVerifiedUser: authenticatedPiUser ? authenticatedPiUser.username : null,
             car: document.getElementById('carType').value.trim(),
@@ -757,7 +837,15 @@
         
         try {
             await window.saveOrderToFirebase(orderData);
-            alert('تم إرسال طلبك للوسيط الآمن وحفظه في قاعدة البيانات بنجاح!');
+
+            const confirmBox = document.getElementById('orderConfirmationBox');
+            const orderIdDisplay = document.getElementById('generatedOrderIdDisplay');
+            const copyBtn = document.getElementById('copyOrderIdBtn');
+
+            if (orderIdDisplay) orderIdDisplay.textContent = orderId;
+            if (copyBtn) copyBtn.innerText = "نسخ الرقم";
+            if (confirmBox) confirmBox.style.display = "block";
+
             this.reset();
             if (authenticatedPiUser && authenticatedPiUser.username) {
                 document.getElementById('piUsername').value = "@" + authenticatedPiUser.username;
@@ -765,6 +853,11 @@
         } catch (e) {
             console.error(e);
             alert('حدث خطأ أثناء حفظ الطلب. تأكد من إعداد قواعد أمان Firebase.');
+        } finally {
+            if (submitBtn) {
+                submitBtn.disabled = false;
+                submitBtn.innerText = originalText;
+            }
         }
     });
 
@@ -880,15 +973,16 @@
                             const rawUser = (o.username || 'user').toString().trim();
                             const formattedUser = rawUser.startsWith('@') ? rawUser : '@' + rawUser;
                             const safeUser = escapeHtml(formattedUser);
+                            const safeOrderId = escapeHtml(o.order_id || 'بدون رقم');
                             const safeCar = escapeHtml(o.car || '');
                             const safeSpecs = escapeHtml(o.specs || '');
                             const safeColor = escapeHtml(o.color || 'غير محدد');
 
                             return `
                             <div style="background: #1a1a1a; padding: 12px 15px; border-radius: 10px; margin-bottom: 10px; border-right: 4px solid var(--gold); font-size: 14px; line-height: 1.6;">
-                                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 5px;">
                                     <strong style="color: var(--gold);">${safeUser}</strong>
-                                    <span style="color: #666; font-size: 11px;">مباشر</span>
+                                    <span style="background: #242014; color: #e0b034; border: 1px solid #5c491a; padding: 2px 8px; border-radius: 6px; font-family: monospace; font-size: 12px;">${safeOrderId}</span>
                                 </div>
                                 <div style="color: #ddd;">طلب شراء سيارة: <span style="color:#fff; font-weight:bold;">${safeCar}</span> | المواصفات: ${safeSpecs} | اللون: ${safeColor}</div>
                                 <div style="color: #e0b034; font-size: 12px; margin-top: 3px;">⏳ مسجل بقاعدة البيانات وجاري التدقيق</div>
