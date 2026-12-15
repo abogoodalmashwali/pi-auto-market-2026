@@ -2,29 +2,244 @@
 <html lang="ar" dir="rtl">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>متابعة الطلب - Pi Auto Market 2026</title>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-app.js";
+        import { getFirestore, collection, query, where, getDocs } from "https://www.gstatic.com/firebasejs/10.10.0/firebase-firestore.js";
+
+        const firebaseConfig = {
+            apiKey: "AIzaSyB2Zxij5uvGBjGR4UJ216cREIWA4P1ex74",
+            authDomain: "piautomarket2026.firebaseapp.com",
+            projectId: "piautomarket2026",
+            storageBucket: "piautomarket2026.appspot.com",
+            messagingSenderId: "28607757565",
+            appId: "1:28607757565:web:10b10ed14b5ba06a095294",
+            measurementId: "G-PZJGYBV2NJ"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        window.findOrderByOrderId = async function (orderIdValue) {
+            const cleanId = String(orderIdValue || "").trim().toUpperCase();
+            if (!cleanId) return [];
+
+            const ordersRef = collection(db, "orders");
+            const q = query(ordersRef, where("order_id", "==", cleanId));
+            const snapshot = await getDocs(q);
+
+            const results = [];
+            snapshot.forEach((docSnap) => {
+                results.push({ id: docSnap.id, ...docSnap.data() });
+            });
+            return results;
+        };
+    </script>
+
     <style>
-        body { font-family: 'Segoe UI', sans-serif; background: #000; color: #fff; padding: 20px; text-align: center; margin: 0; }
-        .container { max-width: 500px; margin: 50px auto; padding: 30px; border: 1px solid #c5a059; border-radius: 20px; background: #1a1a1a; }
-        h1 { color: #c5a059; }
-        .status-box { background: #000; padding: 20px; border-radius: 15px; margin-top: 20px; border: 1px solid #333; }
-        input { width: 90%; padding: 12px; margin: 10px 0; border-radius: 8px; border: 1px solid #c5a059; background: #000; color: #fff; text-align: center; box-sizing: border-box; }
-        .btn-check { background: #c5a059; color: #000; padding: 12px 25px; border-radius: 25px; border: none; cursor: pointer; font-weight: bold; width: 90%; margin-top: 10px; }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #000;
+            color: #fff;
+            padding: 20px;
+            text-align: center;
+            margin: 0;
+        }
+        .container {
+            max-width: 520px;
+            margin: 40px auto;
+            padding: 30px 24px;
+            border: 1px solid #c5a059;
+            border-radius: 20px;
+            background: #1a1a1a;
+            box-sizing: border-box;
+        }
+        h1 {
+            color: #c5a059;
+            margin-top: 0;
+        }
+        p.subtitle {
+            color: #ccc;
+            font-size: 14px;
+            line-height: 1.6;
+        }
+        input {
+            width: 100%;
+            padding: 12px 14px;
+            margin: 12px 0;
+            border-radius: 8px;
+            border: 1px solid #c5a059;
+            background: #0b0b0b;
+            color: #fff;
+            text-align: center;
+            font-size: 15px;
+            box-sizing: border-box;
+        }
+        input:focus {
+            outline: none;
+            border-color: #e0b034;
+        }
+        .btn-check {
+            background: #c5a059;
+            color: #000;
+            padding: 13px 25px;
+            border-radius: 25px;
+            border: none;
+            cursor: pointer;
+            font-weight: bold;
+            width: 100%;
+            margin-top: 8px;
+            font-size: 15px;
+        }
+        .btn-check:hover {
+            background: #a37f3d;
+        }
+        .btn-check:disabled {
+            opacity: 0.65;
+            cursor: not-allowed;
+        }
+        .status-box {
+            background: #0c0c0c;
+            padding: 20px;
+            border-radius: 15px;
+            margin-top: 22px;
+            border: 1px solid #333;
+            text-align: right;
+            line-height: 1.8;
+        }
+        .status-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 8px;
+            font-size: 12px;
+            font-weight: bold;
+            background: #242014;
+            color: #e0b034;
+            border: 1px solid #5c491a;
+        }
+        .detail-row {
+            color: #ddd;
+            font-size: 14px;
+            margin-top: 8px;
+            border-top: 1px solid #1f1f1f;
+            padding-top: 8px;
+        }
+        .back-link {
+            display: inline-block;
+            margin-top: 22px;
+            color: #c5a059;
+            text-decoration: none;
+            font-weight: bold;
+            font-size: 14px;
+        }
+        .back-link:hover {
+            text-decoration: underline;
+        }
     </style>
 </head>
 <body>
     <div class="container">
         <h1>متابعة حالة الطلب</h1>
-        <p>أدخل رقم الطلب المرسل إلى بريدك الإلكتروني لمعرفة الحالة:</p>
-        <input type="text" placeholder="رقم الطلب (مثال: #123)">
-        <button class="btn-check" onclick="alert('جاري التحقق من رقم الطلب... سيتم الرد عليك عبر البريد المسجل.');">استعلام</button>
-        
-        <div class="status-box">
-            <p>حالة الطلب: <strong>بانتظار رقم الطلب</strong></p>
+        <p class="subtitle">أدخل رقم الطلب الخاص بك (مثل <strong>PAM-20261214-5454</strong>) لمعرفة حالته وتفاصيله المسجلة:</p>
+
+        <form id="trackOrderForm">
+            <input type="text" id="orderIdInput" placeholder="رقم الطلب (مثال: PAM-20261214-5454)" required>
+            <button type="submit" id="checkOrderBtn" class="btn-check">استعلام</button>
+        </form>
+
+        <div id="statusBox" class="status-box">
+            <div style="text-align: center; color: #bbb;">حالة الطلب: <strong style="color: #c5a059;">بانتظار رقم الطلب</strong></div>
         </div>
-        
-        <br>
-        <a href="index.html" style="color: #c5a059; text-decoration: none; font-weight: bold;">العودة للرئيسية</a>
+
+        <a href="index.html" class="back-link">العودة للرئيسية</a>
     </div>
+
+    <script>
+        function escapeHtml(value) {
+            return String(value ?? "")
+                .replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;")
+                .replace(/"/g, "&quot;")
+                .replace(/'/g, "&#39;");
+        }
+
+        function renderStatusMessage(htmlContent) {
+            const box = document.getElementById("statusBox");
+            if (box) box.innerHTML = htmlContent;
+        }
+
+        document.getElementById("trackOrderForm").addEventListener("submit", async function (event) {
+            event.preventDefault();
+
+            const inputEl = document.getElementById("orderIdInput");
+            const btnEl = document.getElementById("checkOrderBtn");
+            const orderId = inputEl ? inputEl.value.trim().toUpperCase() : "";
+
+            if (!orderId) {
+                renderStatusMessage('<div style="text-align:center; color:#e0b034;">يرجى إدخال رقم الطلب أولاً.</div>');
+                return;
+            }
+
+            if (!window.findOrderByOrderId) {
+                renderStatusMessage('<div style="text-align:center; color:#e0b034;">جاري تهيئة الاتصال بقاعدة البيانات، حاول مرة أخرى بعد قليل.</div>');
+                return;
+            }
+
+            if (btnEl) {
+                btnEl.disabled = true;
+                btnEl.innerText = "جاري البحث...";
+            }
+
+            renderStatusMessage('<div style="text-align:center; color:#ccc;">⏳ جاري التحقق من رقم الطلب في قاعدة البيانات...</div>');
+
+            try {
+                const matches = await window.findOrderByOrderId(orderId);
+                const safeOrderId = escapeHtml(orderId);
+
+                if (!matches || matches.length === 0) {
+                    renderStatusMessage(`
+                        <div style="text-align:center;">
+                            <div style="color:#f87171; font-weight:bold; margin-bottom:6px;">لم يتم العثور على طلب بهذا الرقم</div>
+                            <div style="color:#aaa; font-size:13px;">تأكد من كتابة الرقم <strong>${safeOrderId}</strong> بشكل صحيح أو أنه تم إنشاؤه بعد تفعيل أرقام الطلبات.</div>
+                        </div>
+                    `);
+                    return;
+                }
+
+                const order = matches[0];
+                const rawUser = (order.username || "غير محدد").toString().trim();
+                const formattedUser = rawUser.startsWith("@") || rawUser === "غير محدد" ? rawUser : "@" + rawUser;
+                const safeUser = escapeHtml(formattedUser);
+                const safeCar = escapeHtml(order.car || "غير محدد");
+                const safeSpecs = escapeHtml(order.specs || "غير محدد");
+                const safeColor = escapeHtml(order.color || "غير محدد");
+                const safeStatus = escapeHtml(order.status || "مسجل بقاعدة البيانات وجاري التدقيق");
+
+                renderStatusMessage(`
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+                        <strong style="color:#c5a059; font-family:monospace; font-size:15px;">${safeOrderId}</strong>
+                        <span class="status-badge">⏳ ${safeStatus}</span>
+                    </div>
+                    <div class="detail-row">
+                        <div><strong>المستخدم:</strong> ${safeUser}</div>
+                        <div><strong>السيارة المطلوبة:</strong> ${safeCar}</div>
+                        <div><strong>المواصفات:</strong> ${safeSpecs}</div>
+                        <div><strong>اللون:</strong> ${safeColor}</div>
+                    </div>
+                `);
+            } catch (err) {
+                console.error("Track order error:", err);
+                renderStatusMessage('<div style="text-align:center; color:#f87171;">تعذر جلب بيانات الطلب الآن. تحقق من الاتصال أو قواعد أمان Firestore.</div>');
+            } finally {
+                if (btnEl) {
+                    btnEl.disabled = false;
+                    btnEl.innerText = "استعلام";
+                }
+            }
+        });
+    </script>
 </body>
 </html>
